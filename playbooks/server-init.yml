@@ -1,0 +1,7 @@
+---
+- name: Initialize servers with deploy user and SSH key
+  hosts: servers
+  become: true
+
+  roles:
+    - server-init
