@@ -1,0 +1,36 @@
+---
+- name: Create deploy group
+  ansible.builtin.group:
+    name: "{{ deploy_user }}"
+    state: present
+
+- name: Create deploy user
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    shell: "{{ deploy_shell }}"
+    password: "{{ deploy_password | password_hash('sha512') }}"
+    create_home: true
+    state: present
+
+- name: Grant sudo without password
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ deploy_user }}"
+    content: "{{ deploy_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: Deploy SSH public key
+  ansible.posix.authorized_key:
+    user: "{{ deploy_user }}"
+    key: "{{ lookup('file', deploy_ssh_pub_key) }}"
+    state: present
+
+- name: Verify SSH key-based login
+  ansible.builtin.command:
+    cmd: "ssh -o BatchMode=yes -o StrictHostKeyChecking=no {{ deploy_user }}@127.0.0.1 whoami"
+  changed_when: false
+  register: ssh_test
+  failed_when: ssh_test.stdout != deploy_user
